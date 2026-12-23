@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Risk arb calculator</title>
-<meta name="claude:search" content="Expected return calculator for a merger arbitrage (risk arb) deal: cash, stock or mixed, long only or hedged with a short on the acquirer. Enter the terms and three weighted scenarios (break, bump, base case), or a simple go / no-go once the offer is final; the page derives the closing probability and shows net and annualized expected return, implied probability, maximum purchase price and a sensitivity table. White, black and vermilion.">
+<meta name="claude:search" content="Expected return calculator for a merger arbitrage (risk arb) deal: cash, stock or mixed, long only or hedged with a short on the acquirer. Enter the terms and three weighted scenarios (break, bump, base case), or a simple go / no-go once the offer is final; the page derives the closing probability and shows net and annualized expected return, implied probability, maximum purchase price, the exit price above which waiting no longer pays, and a sensitivity table. White, black and vermilion.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
 <style>
@@ -35,6 +35,8 @@ input[aria-invalid=true]{border:2px solid var(--neg)!important}
 summary{cursor:pointer;font-weight:600;min-height:44px;display:list-item;padding-top:10px}
 button{height:44px;padding:0 16px;font:600 15px "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:none;border:1px solid var(--ink);border-radius:4px;cursor:pointer}
 [hidden]{display:none!important}
+#xh{margin:30px 0 10px}#zones{display:flex;gap:2px}#zones div{flex:1;padding:12px;background:var(--fill)}#zones b{display:block;font-size:19px}#zones span{font-size:14px;line-height:1.3;display:block}
+#zones .on{background:var(--ink);color:var(--bg)}#zones .on.sell{background:var(--hot);color:#111}#xnote{margin-top:10px}
 section{margin-top:44px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 48px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}th{font-size:14px;font-weight:500;color:var(--soft)}
@@ -56,12 +58,15 @@ section .note{margin-top:12px}#bar{display:none}
     <div><dt>Gross spread</dt><dd id="gross"></dd></div>
     <div><dt>Net expected return, not annualized</dt><dd id="er"></dd></div>
     <div><dt>Implied closing probability</dt><dd id="pstar"></dd></div>
-    <div><dt>Maximum purchase price</dt><dd id="pmax"></dd></div>
+    <div><dt>Exit price: stop waiting above</dt><dd id="pexit"></dd></div>
     <div><dt id="upl">Gain in base case</dt><dd id="up"></dd></div>
     <div><dt>Loss if deal breaks</dt><dd id="down"></dd></div>
     <div><dt>Expected P&amp;L</dt><dd id="pnl"></dd></div>
     <div><dt id="szl">Shares to buy</dt><dd id="size"></dd></div>
   </dl>
+  <h2 id="xh">Is it still worth waiting?</h2>
+  <div id="zones"></div>
+  <p class="note" id="xnote"></p>
 </div>
 <form id="f">
   <fieldset><legend>Offer terms</legend>
@@ -118,7 +123,7 @@ section .note{margin-top:12px}#bar{display:none}
 <p class="note">Annualized net expected return, by closing probability (rows) and break price (columns).</p></section>
 </div>
 <section><h2>What the model assumes</h2>
-<p class="note">Returns are on the price paid for the target, with no leverage or short margin. Annualization is simple: expected return × 365 / expected days; funding and short cost use a 360-day basis. On stock deals, "Long + short" shorts the acquirer at the exchange ratio from entry, which locks the spread. "Long only" leaves you exposed to the acquirer price until closing; the gross spread uses today's acquirer price, the scenarios use your closing price. The ratio is fixed (no collar), everything is in one currency, and the dividends entered count in every scenario. The bump is a cash increase, as a % of total offer value, paid on the closing date. The breakeven and the table hold the bump's share of closings constant. With a final offer there is no bump: the deal closes on the terms or breaks. Taxes and transaction costs are excluded. Set funding to 0 for a return before the cost of money.</p></section>
+<p class="note">Returns are on the price paid for the target, with no leverage or short margin. Annualization is simple: expected return × 365 / expected days; funding and short cost use a 360-day basis. On stock deals, "Long + short" shorts the acquirer at the exchange ratio from entry, which locks the spread. "Long only" leaves you exposed to the acquirer price until closing; the gross spread uses today's acquirer price, the scenarios use your closing price. The ratio is fixed (no collar), everything is in one currency, and the dividends entered count in every scenario. The bump is a cash increase, as a % of total offer value, paid on the closing date. The breakeven and the table hold the bump's share of closings constant. With a final offer there is no bump: the deal closes on the terms or breaks. The exit price is where the net expected return is zero: scenario-weighted payoff, less funding and any short cost until the end. Taxes and transaction costs are excluded. Set funding to 0 for a return before the cost of money.</p></section>
 </main>
 <div id="bar"><span>Net expected, annualized</span><span id="ann2"></span></div>
 <script>
@@ -188,19 +193,33 @@ function draw(){
   if(crosses&&ps>.3)h+=`<text x="${x(ps)-10}" y="${z-8>top+16?z-8:z+18}" text-anchor="end" style="${z-8>top+16?'':'fill:#111'}">Breakeven ${nf(ps*100,1)}%</text>`;
   s.innerHTML=h;
 }
+// buy below mp (target met), hold up to ex (still beats funding), sell above ex
+function zones(d,mp,ex){
+  const z=[],T=d.T;
+  if(ex!==null){
+    if(mp!==null&&mp<ex)z.push(['Buy','below '+nf(mp,2),'your target is met',T<=mp],['Hold',nf(mp,2)+' to '+nf(ex,2),'pays, but below target',T>mp&&T<=ex]);
+    else z.push(['Hold','below '+nf(ex,2),'waiting pays',T<=ex]);
+  }
+  z.push(['Sell',ex===null?'at any price':'above '+nf(ex,2),'waiting no longer pays',ex===null||T>ex]);
+  $('zones').innerHTML=z.map(([n,p,t,on])=>`<div class="${on?'on ':''}${n==='Sell'?'sell':''}"><b>${n}</b><span>${p}</span><span>${t}</span></div>`).join('');
+  const g=ex===null?0:ex-T;
+  $('xnote').textContent=(ex===null?'On these scenarios the position has no positive expected value.':
+    `At ${nf(T,2)}, the stock is ${nf(Math.abs(g),2)} (${nf(Math.abs(g)/T*100,1)}%) ${g>=0?'below':'above'} the exit price. Above that price, waiting until the end is expected to earn less than your funding cost, so selling now is better.`)+' Your entry price does not matter.';
+}
 function run(){
   const d=read();
-  if(!d){cur=null;for(const i of['ann','ann2','gross','er','pstar','pmax','up','down','pnl','size'])put(i,'–');
+  if(!d){cur=null;for(const i of['ann','ann2','gross','er','pstar','pexit','up','down','pnl','size'])put(i,'–');
     $('verdict').textContent='Fix the outlined fields: valid numbers, probabilities adding up to 100% or less, and future dates.';$('mix').textContent=($('sfinal').checked?'Go':'Base case')+': –';
-    for(const i of['scen','sh','sb'])$(i).innerHTML='';draw();return}
-  const r=calc(d),mp=maxPrice(d),sh=Math.floor(d.N/d.T);cur={d,r};
+    for(const i of['scen','sh','sb','zones','xnote'])$(i).innerHTML='';draw();return}
+  const r=calc(d),mp=maxPrice(d),ex=maxPrice({...d,H:0}),sh=Math.floor(d.N/d.T);cur={d,r};
   $('mix').innerHTML=d.fin?`Go: <b>${nf(d.P*100,1)}%</b> at <b>${nf(r.offer,2)}</b><br>No go: <b>${nf(d.PX*100,1)}%</b> at <b>${nf(d.B,2)}</b>`:`Base case: <b>${nf(d.P*(1-d.PB)*100,1)}%</b> at <b>${nf(r.offer,2)}</b><br>Derived closing probability: <b>${nf(d.P*100,1)}%</b>`;
   if(d.st&&!d.short)$('mix').innerHTML+=`<br>Unhedged: a 10% fall in the acquirer costs <b>${nf(d.R*d.A*.1,2)}</b> per share at closing`;
   put('ann',pc(r.ann),r.ann);$('ann2').textContent=pc(r.ann);
   put('gross',pc(d.spot/d.T-1,2),d.spot-d.T);put('er',pc(r.er,2),r.er);
-  put('pstar',r.pstar===null?'none':nf(r.pstar*100,1)+'%');put('pmax',mp===null?'none':nf(mp,2));
+  put('pstar',r.pstar===null?'none':nf(r.pstar*100,1)+'%');put('pexit',ex===null?'none':nf(ex,2));
   put('up',pc(r.close/d.T,2),r.close);put('down',pc(r.brk/d.T,2),r.brk);
   put('pnl',sg(r.er*sh*d.T,0),r.er);put('size',nf(sh,0)+(d.short?' / '+nf(sh*d.R,0):''));
+  zones(d,mp,ex);
   let v='Net expected return, annualized. ';
   if(r.pstar===null)v+=r.win<=0?'Even a closing loses money at this price.':'A break pays more than a closing: check the break price.';
   else if(r.pstar===0)v+='No scenario loses money: check the break price.';

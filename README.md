@@ -10,7 +10,7 @@ Once the offer is final, switch to **Final offer**: the bump disappears and only
 
 Stock and mixed deals can be run **Long + short** (acquirer shorted at the exchange ratio) or **Long only**.
 
-The page derives the closing probability, net and annualized expected return, breakeven, maximum purchase price and a sensitivity table.
+The page derives the closing probability, net and annualized expected return, breakeven, maximum purchase price, the exit price (above which waiting for the end no longer pays) and a sensitivity table.
 
 Live page: https://fixb.github.io/risk-arb/
 
