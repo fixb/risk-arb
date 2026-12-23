@@ -8,6 +8,8 @@ Expected return of a merger arbitrage deal (cash, stock or mixed), from three we
 
 Once the offer is final, switch to **Final offer**: the bump disappears and only go / no-go remains.
 
+Stock and mixed deals can be run **Long + short** (acquirer shorted at the exchange ratio) or **Long only**.
+
 The page derives the closing probability, net and annualized expected return, breakeven, maximum purchase price and a sensitivity table.
 
 Live page: https://fixb.github.io/risk-arb/

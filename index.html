@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Risk arb calculator</title>
-<meta name="claude:search" content="Expected return calculator for a merger arbitrage (risk arb) deal: cash, stock or mixed. Enter the terms and three weighted scenarios (break, bump, base case), or a simple go / no-go once the offer is final; the page derives the closing probability and shows net and annualized expected return, implied probability, maximum purchase price and a sensitivity table. White, black and vermilion.">
+<meta name="claude:search" content="Expected return calculator for a merger arbitrage (risk arb) deal: cash, stock or mixed, long only or hedged with a short on the acquirer. Enter the terms and three weighted scenarios (break, bump, base case), or a simple go / no-go once the offer is final; the page derives the closing probability and shows net and annualized expected return, implied probability, maximum purchase price and a sensitivity table. White, black and vermilion.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
 <style>
@@ -60,7 +60,7 @@ section .note{margin-top:12px}#bar{display:none}
     <div><dt id="upl">Gain in base case</dt><dd id="up"></dd></div>
     <div><dt>Loss if deal breaks</dt><dd id="down"></dd></div>
     <div><dt>Expected P&amp;L</dt><dd id="pnl"></dd></div>
-    <div><dt>Shares: long target / short acquirer</dt><dd id="size"></dd></div>
+    <div><dt id="szl">Shares to buy</dt><dd id="size"></dd></div>
   </dl>
 </div>
 <form id="f">
@@ -70,10 +70,15 @@ section .note{margin-top:12px}#bar{display:none}
       <label><input type="radio" name="kind" id="kstock" value="stock"><span>Stock</span></label>
       <label><input type="radio" name="kind" id="kmix" value="mix"><span>Mixed</span></label>
     </div>
-    <label>Target price<input id="T" inputmode="decimal" value="47.20"></label>
-    <label data-for="cash mix">Cash per share<input id="C" inputmode="decimal" value="50"></label>
+    <label>Current stock price<input id="T" inputmode="decimal" value="47.20"></label>
+    <label data-for="cash mix">Tender cash offered<input id="C" inputmode="decimal" value="50"></label>
     <label data-for="stock mix">Exchange ratio<input id="R" inputmode="decimal" value="0.50"></label>
-    <label data-for="stock mix">Acquirer price<input id="A" inputmode="decimal" value="100"></label>
+    <label data-for="stock mix">Acquirer stock price<input id="A" inputmode="decimal" value="100"></label>
+    <label data-for="stock mix" data-pos="long">Acquirer price at closing (blank = same)<input id="AC" inputmode="decimal" value=""></label>
+    <div class="seg" data-for="stock mix">
+      <label><input type="radio" name="pos" id="phedge" value="hedge" checked><span>Long + short</span></label>
+      <label><input type="radio" name="pos" id="plong" value="long"><span>Long only</span></label>
+    </div>
   </fieldset>
   <fieldset><legend>Your scenarios</legend>
     <div class="seg">
@@ -93,12 +98,12 @@ section .note{margin-top:12px}#bar{display:none}
     <label>Target return, % per year<input id="H" inputmode="decimal" value="5"></label>
     <label class="wide">Amount invested<input id="N" inputmode="decimal" value="100,000"></label>
   </fieldset>
-  <details id="more"><summary>Dividends, short cost</summary>
+  <details id="more"><summary id="msum">Dividends, short cost</summary>
   <fieldset style="margin-top:8px">
     <label>Target dividends received<input id="VT" inputmode="decimal" value="0"></label>
-    <label data-for="stock mix">Acquirer dividends paid<input id="VA" inputmode="decimal" value="0"></label>
-    <label data-for="stock mix">Net short cost, % per year<input id="S" inputmode="decimal" value="0.5"></label>
-    <label data-for="stock mix">Acquirer price on break (blank = same)<input id="AB" inputmode="decimal" value=""></label>
+    <label data-for="stock mix" data-pos="hedge">Acquirer dividends paid<input id="VA" inputmode="decimal" value="0"></label>
+    <label data-for="stock mix" data-pos="hedge">Net short cost, % per year<input id="S" inputmode="decimal" value="0.5"></label>
+    <label data-for="stock mix" data-pos="hedge">Acquirer price on break (blank = same)<input id="AB" inputmode="decimal" value=""></label>
   </fieldset></details>
   <p class="note" style="margin:10px 0">The starting deal is fictional: replace the figures with yours. They stay in this browser.</p>
   <button type="button" id="sample">Reset to example</button>
@@ -107,13 +112,13 @@ section .note{margin-top:12px}#bar{display:none}
 <div class="two">
 <section><h2>The scenarios</h2>
 <table><thead><tr><th>Outcome</th><th>Prob.</th><th>Days</th><th>P&amp;L / share</th><th>Net</th></tr></thead><tbody id="scen"></tbody></table>
-<p class="note">P&amp;L net of funding and short cost, per target share.</p></section>
+<p class="note">P&amp;L net of funding and any short cost, per target share.</p></section>
 <section><h2>If you're wrong</h2>
 <div class="scroll"><table><thead id="sh"></thead><tbody id="sb"></tbody></table></div>
 <p class="note">Annualized net expected return, by closing probability (rows) and break price (columns).</p></section>
 </div>
 <section><h2>What the model assumes</h2>
-<p class="note">Returns are on the price paid for the target, with no leverage or short margin. Annualization is simple: expected return × 365 / expected days; funding and short cost use a 360-day basis. On the stock portion, you short the acquirer at the exchange ratio from entry. The ratio is fixed (no collar), everything is in one currency, and the dividends entered count in every scenario. The bump is a cash increase, as a % of total offer value, paid on the closing date. The breakeven and the table hold the bump's share of closings constant. With a final offer there is no bump: the deal closes on the terms or breaks. Taxes and transaction costs are excluded. Set funding to 0 for a return before the cost of money.</p></section>
+<p class="note">Returns are on the price paid for the target, with no leverage or short margin. Annualization is simple: expected return × 365 / expected days; funding and short cost use a 360-day basis. On stock deals, "Long + short" shorts the acquirer at the exchange ratio from entry, which locks the spread. "Long only" leaves you exposed to the acquirer price until closing; the gross spread uses today's acquirer price, the scenarios use your closing price. The ratio is fixed (no collar), everything is in one currency, and the dividends entered count in every scenario. The bump is a cash increase, as a % of total offer value, paid on the closing date. The breakeven and the table hold the bump's share of closings constant. With a final offer there is no bump: the deal closes on the terms or breaks. Taxes and transaction costs are excluded. Set funding to 0 for a return before the cost of money.</p></section>
 </main>
 <div id="bar"><span>Net expected, annualized</span><span id="ann2"></span></div>
 <script>
@@ -147,15 +152,18 @@ const num=i=>{let s=$(i).value.replace(/[\s\u00a0\u202f%]/g,'');s=/^-?[1-9]\d{0,
 let cur=null,hover=null;
 
 function read(){
-  const kind=document.querySelector('[name=kind]:checked').value,bad=[];
-  document.querySelectorAll('[data-for]').forEach(l=>l.hidden=!l.dataset.for.split(' ').includes(kind));
+  const kind=document.querySelector('[name=kind]:checked').value,pos=$('plong').checked?'long':'hedge',short=kind!=='cash'&&pos==='hedge',bad=[];
+  $('msum').textContent=short?'Dividends, short cost':'Dividends';$('szl').textContent=short?'Shares: long target / short acquirer':'Shares to buy';
+  document.querySelectorAll('[data-for]').forEach(l=>l.hidden=!l.dataset.for.split(' ').includes(kind)||!!l.dataset.pos&&l.dataset.pos!==pos);
   const fin=$('sfinal').checked;document.querySelectorAll('[data-bump]').forEach(l=>l.hidden=fin);$('upl').textContent=fin?'Gain if deal closes':'Gain in base case';
   fields.forEach(f=>f.removeAttribute('aria-invalid'));
   const g=(i,ok)=>{const v=num(i);if(!Number.isFinite(v)||!ok(v)){$(i).setAttribute('aria-invalid','true');bad.push(i)}return v};
-  const pos=v=>v>0,nn=v=>v>=0,any=()=>true,pct=v=>v>=0&&v<=100;
-  const st=kind!=='cash',d={T:g('T',pos),C:kind==='stock'?0:g('C',pos),R:st?g('R',pos):0,A:st?g('A',pos):0,B:g('B',nn),F:g('F',any)/100,H:g('H',any)/100,N:g('N',pos),PX:g('PX',pct)/100,PY:fin?0:g('PY',pct)/100,BY:fin?0:g('BY',nn)/100,fin,
-    VT:g('VT',nn),VA:st?g('VA',nn):0,S:st?g('S',any)/100:0};
-  d.AB=st&&$('AB').value.trim()?g('AB',nn):d.A;
+  const gt=v=>v>0,nn=v=>v>=0,any=()=>true,pct=v=>v>=0&&v<=100;
+  const st=kind!=='cash',d={T:g('T',gt),C:kind==='stock'?0:g('C',gt),R:st?g('R',gt):0,A:st?g('A',gt):0,B:g('B',nn),F:g('F',any)/100,H:g('H',any)/100,N:g('N',gt),PX:g('PX',pct)/100,PY:fin?0:g('PY',pct)/100,BY:fin?0:g('BY',nn)/100,fin,
+    VT:g('VT',nn),VA:short?g('VA',nn):0,S:short?g('S',any)/100:0,short,st};
+  d.spot=d.C+d.R*d.A; // offer value today; long only, the closing value follows the acquirer price
+  if(st&&!short&&$('AC').value.trim())d.A=g('AC',nn);
+  d.AB=short&&$('AB').value.trim()?g('AB',nn):d.A;
   for(const[k,i]of[['dc','DC'],['db','DB']]){d[k]=daysTo($(i).value);if(!(d[k]>0)){$(i).setAttribute('aria-invalid','true');bad.push(i)}}
   if(d.PX+d.PY>1+1e-9)for(const i of['PX','PY']){$(i).setAttribute('aria-invalid','true');bad.push(i)}
   d.P=1-d.PX;d.PB=d.P>1e-9?Math.min(1,d.PY/d.P):0;d.BU=(d.C+d.R*d.A)*d.BY;
@@ -187,11 +195,12 @@ function run(){
     for(const i of['scen','sh','sb'])$(i).innerHTML='';draw();return}
   const r=calc(d),mp=maxPrice(d),sh=Math.floor(d.N/d.T);cur={d,r};
   $('mix').innerHTML=d.fin?`Go: <b>${nf(d.P*100,1)}%</b> at <b>${nf(r.offer,2)}</b><br>No go: <b>${nf(d.PX*100,1)}%</b> at <b>${nf(d.B,2)}</b>`:`Base case: <b>${nf(d.P*(1-d.PB)*100,1)}%</b> at <b>${nf(r.offer,2)}</b><br>Derived closing probability: <b>${nf(d.P*100,1)}%</b>`;
+  if(d.st&&!d.short)$('mix').innerHTML+=`<br>Unhedged: a 10% fall in the acquirer costs <b>${nf(d.R*d.A*.1,2)}</b> per share at closing`;
   put('ann',pc(r.ann),r.ann);$('ann2').textContent=pc(r.ann);
-  put('gross',pc(r.offer/d.T-1,2),r.offer-d.T);put('er',pc(r.er,2),r.er);
+  put('gross',pc(d.spot/d.T-1,2),d.spot-d.T);put('er',pc(r.er,2),r.er);
   put('pstar',r.pstar===null?'none':nf(r.pstar*100,1)+'%');put('pmax',mp===null?'none':nf(mp,2));
   put('up',pc(r.close/d.T,2),r.close);put('down',pc(r.brk/d.T,2),r.brk);
-  put('pnl',sg(r.er*sh*d.T,0),r.er);put('size',nf(sh,0)+' / '+nf(sh*d.R,0));
+  put('pnl',sg(r.er*sh*d.T,0),r.er);put('size',nf(sh,0)+(d.short?' / '+nf(sh*d.R,0):''));
   let v='Net expected return, annualized. ';
   if(r.pstar===null)v+=r.win<=0?'Even a closing loses money at this price.':'A break pays more than a closing: check the break price.';
   else if(r.pstar===0)v+='No scenario loses money: check the break price.';
