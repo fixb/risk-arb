@@ -6,6 +6,8 @@ Expected return of a merger arbitrage deal (cash, stock or mixed), from three we
 - **Bump**: y%, the offer is raised by Y%
 - **Base case**: z = 100 − x − y, at the offer price
 
+Once the offer is final, switch to **Final offer**: the bump disappears and only go / no-go remains.
+
 The page derives the closing probability, net and annualized expected return, breakeven, maximum purchase price and a sensitivity table.
 
 Live page: https://fixb.github.io/risk-arb/

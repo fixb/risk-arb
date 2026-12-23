@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Risk arb calculator</title>
-<meta name="claude:search" content="Expected return calculator for a merger arbitrage (risk arb) deal: cash, stock or mixed. Enter the terms and three weighted scenarios (break, bump, base case); the page derives the closing probability and shows net and annualized expected return, implied probability, maximum purchase price and a sensitivity table. White, black and vermilion.">
+<meta name="claude:search" content="Expected return calculator for a merger arbitrage (risk arb) deal: cash, stock or mixed. Enter the terms and three weighted scenarios (break, bump, base case), or a simple go / no-go once the offer is final; the page derives the closing probability and shows net and annualized expected return, implied probability, maximum purchase price and a sensitivity table. White, black and vermilion.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
 <style>
@@ -57,7 +57,7 @@ section .note{margin-top:12px}#bar{display:none}
     <div><dt>Net expected return, not annualized</dt><dd id="er"></dd></div>
     <div><dt>Implied closing probability</dt><dd id="pstar"></dd></div>
     <div><dt>Maximum purchase price</dt><dd id="pmax"></dd></div>
-    <div><dt>Gain in base case</dt><dd id="up"></dd></div>
+    <div><dt id="upl">Gain in base case</dt><dd id="up"></dd></div>
     <div><dt>Loss if deal breaks</dt><dd id="down"></dd></div>
     <div><dt>Expected P&amp;L</dt><dd id="pnl"></dd></div>
     <div><dt>Shares: long target / short acquirer</dt><dd id="size"></dd></div>
@@ -76,10 +76,14 @@ section .note{margin-top:12px}#bar{display:none}
     <label data-for="stock mix">Acquirer price<input id="A" inputmode="decimal" value="100"></label>
   </fieldset>
   <fieldset><legend>Your scenarios</legend>
+    <div class="seg">
+      <label><input type="radio" name="stage" id="sopen" value="open" checked><span>Bump possible</span></label>
+      <label><input type="radio" name="stage" id="sfinal" value="final"><span>Final offer</span></label>
+    </div>
     <label>Break: probability, %<input id="PX" inputmode="decimal" value="10"></label>
     <label>Break: price falls to<input id="B" inputmode="decimal" value="36"></label>
-    <label>Bump: probability, %<input id="PY" inputmode="decimal" value="5"></label>
-    <label>Bump: offer increase, %<input id="BY" inputmode="decimal" value="5"></label>
+    <label data-bump>Bump: probability, %<input id="PY" inputmode="decimal" value="5"></label>
+    <label data-bump>Bump: offer increase, %<input id="BY" inputmode="decimal" value="5"></label>
     <p class="wide" id="mix"></p>
   </fieldset>
   <fieldset><legend>Timing and funding</legend>
@@ -109,7 +113,7 @@ section .note{margin-top:12px}#bar{display:none}
 <p class="note">Annualized net expected return, by closing probability (rows) and break price (columns).</p></section>
 </div>
 <section><h2>What the model assumes</h2>
-<p class="note">Returns are on the price paid for the target, with no leverage or short margin. Annualization is simple: expected return × 365 / expected days; funding and short cost use a 360-day basis. On the stock portion, you short the acquirer at the exchange ratio from entry. The ratio is fixed (no collar), everything is in one currency, and the dividends entered count in every scenario. The bump is a cash increase, as a % of total offer value, paid on the closing date. The breakeven and the table hold the bump's share of closings constant. Taxes and transaction costs are excluded. Set funding to 0 for a return before the cost of money.</p></section>
+<p class="note">Returns are on the price paid for the target, with no leverage or short margin. Annualization is simple: expected return × 365 / expected days; funding and short cost use a 360-day basis. On the stock portion, you short the acquirer at the exchange ratio from entry. The ratio is fixed (no collar), everything is in one currency, and the dividends entered count in every scenario. The bump is a cash increase, as a % of total offer value, paid on the closing date. The breakeven and the table hold the bump's share of closings constant. With a final offer there is no bump: the deal closes on the terms or breaks. Taxes and transaction costs are excluded. Set funding to 0 for a return before the cost of money.</p></section>
 </main>
 <div id="bar"><span>Net expected, annualized</span><span id="ann2"></span></div>
 <script>
@@ -145,10 +149,11 @@ let cur=null,hover=null;
 function read(){
   const kind=document.querySelector('[name=kind]:checked').value,bad=[];
   document.querySelectorAll('[data-for]').forEach(l=>l.hidden=!l.dataset.for.split(' ').includes(kind));
+  const fin=$('sfinal').checked;document.querySelectorAll('[data-bump]').forEach(l=>l.hidden=fin);$('upl').textContent=fin?'Gain if deal closes':'Gain in base case';
   fields.forEach(f=>f.removeAttribute('aria-invalid'));
   const g=(i,ok)=>{const v=num(i);if(!Number.isFinite(v)||!ok(v)){$(i).setAttribute('aria-invalid','true');bad.push(i)}return v};
   const pos=v=>v>0,nn=v=>v>=0,any=()=>true,pct=v=>v>=0&&v<=100;
-  const st=kind!=='cash',d={T:g('T',pos),C:kind==='stock'?0:g('C',pos),R:st?g('R',pos):0,A:st?g('A',pos):0,B:g('B',nn),F:g('F',any)/100,H:g('H',any)/100,N:g('N',pos),PX:g('PX',pct)/100,PY:g('PY',pct)/100,BY:g('BY',nn)/100,
+  const st=kind!=='cash',d={T:g('T',pos),C:kind==='stock'?0:g('C',pos),R:st?g('R',pos):0,A:st?g('A',pos):0,B:g('B',nn),F:g('F',any)/100,H:g('H',any)/100,N:g('N',pos),PX:g('PX',pct)/100,PY:fin?0:g('PY',pct)/100,BY:fin?0:g('BY',nn)/100,fin,
     VT:g('VT',nn),VA:st?g('VA',nn):0,S:st?g('S',any)/100:0};
   d.AB=st&&$('AB').value.trim()?g('AB',nn):d.A;
   for(const[k,i]of[['dc','DC'],['db','DB']]){d[k]=daysTo($(i).value);if(!(d[k]>0)){$(i).setAttribute('aria-invalid','true');bad.push(i)}}
@@ -178,10 +183,10 @@ function draw(){
 function run(){
   const d=read();
   if(!d){cur=null;for(const i of['ann','ann2','gross','er','pstar','pmax','up','down','pnl','size'])put(i,'–');
-    $('verdict').textContent='Fix the outlined fields: valid numbers, break + bump at 100% or less, and future dates.';$('mix').textContent='Base case: –';
+    $('verdict').textContent='Fix the outlined fields: valid numbers, probabilities adding up to 100% or less, and future dates.';$('mix').textContent=($('sfinal').checked?'Go':'Base case')+': –';
     for(const i of['scen','sh','sb'])$(i).innerHTML='';draw();return}
   const r=calc(d),mp=maxPrice(d),sh=Math.floor(d.N/d.T);cur={d,r};
-  $('mix').innerHTML=`Base case: <b>${nf(d.P*(1-d.PB)*100,1)}%</b> at <b>${nf(r.offer,2)}</b><br>Derived closing probability: <b>${nf(d.P*100,1)}%</b>`;
+  $('mix').innerHTML=d.fin?`Go: <b>${nf(d.P*100,1)}%</b> at <b>${nf(r.offer,2)}</b><br>No go: <b>${nf(d.PX*100,1)}%</b> at <b>${nf(d.B,2)}</b>`:`Base case: <b>${nf(d.P*(1-d.PB)*100,1)}%</b> at <b>${nf(r.offer,2)}</b><br>Derived closing probability: <b>${nf(d.P*100,1)}%</b>`;
   put('ann',pc(r.ann),r.ann);$('ann2').textContent=pc(r.ann);
   put('gross',pc(r.offer/d.T-1,2),r.offer-d.T);put('er',pc(r.er,2),r.er);
   put('pstar',r.pstar===null?'none':nf(r.pstar*100,1)+'%');put('pmax',mp===null?'none':nf(mp,2));
@@ -193,7 +198,7 @@ function run(){
   else{const e=(d.P-r.pstar)*100;v+=`Breakeven is a ${nf(r.pstar*100,1)}% closing probability; you are ${nf(Math.abs(e),1)} points ${e>=0?'above':'below'} it.`}
   v+=r.ann>=d.H?` The ${nf(d.H*100,1)}% target is met.`:` The ${nf(d.H*100,1)}% target is not met.`;
   $('verdict').textContent=v;
-  const rows=[['Break at '+nf(d.B,2),1-d.P,d.db,r.brk],['Base case at '+nf(r.offer,2),d.P*(1-d.PB),d.dc,r.close],['Bump at '+nf(r.offer+d.BU,2),d.P*d.PB,d.dc,r.bump]];
+  const rows=[[(d.fin?'No go at ':'Break at ')+nf(d.B,2),1-d.P,d.db,r.brk],[(d.fin?'Go at ':'Base case at ')+nf(r.offer,2),d.P*(1-d.PB),d.dc,r.close],...(d.fin?[]:[['Bump at '+nf(r.offer+d.BU,2),d.P*d.PB,d.dc,r.bump]])];
   rows.push(['Expected',1,r.days,r.e]);
   $('scen').innerHTML=rows.map(([n,p,j,g])=>`<tr><td>${n}</td><td>${nf(p*100,1)}%</td><td>${nf(j,0)}</td><td class="${cls(g)}">${sg(g)}</td><td class="${cls(g)}">${pc(g/d.T)}</td></tr>`).join('');
   const bs=[.8,.9,1,1.1,1.2].map(k=>d.B*k),ps=[-.1,-.05,0,.05,.1].map(k=>+(d.P+k).toFixed(4)).filter(p=>p>=0&&p<=1);
