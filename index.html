@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Calculateur risk arb</title>
+<meta name="claude:search" content="Calculateur de rendement espéré pour un deal de merger arbitrage (risk arb), en cash, en titres ou mixte. On saisit les termes et trois scénarios pondérés (rupture, surenchère, central) ; la page en déduit la probabilité de closing et donne le rendement espéré net et annualisé, la probabilité implicite, le prix d'achat maximum et une table de sensibilité. Fond blanc, noir et vermillon.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f6efec);--soft:light-dark(#5c5653,#b8aca7);--rule:light-dark(#d9d4d1,#3d332f);--fill:light-dark(#f4f1ef,#211916);--hot:#ff4a1c;--neg:light-dark(#bd2c05,#ff8461)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:28px max(16px,4vw) 56px}
+h1,h2,.big{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:34px}h2{font-size:26px;margin-bottom:10px}
+p{margin:0}.note{color:var(--soft);font-size:14px;max-width:70ch}
+.top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:28px 48px;margin-top:22px}
+.big{font-size:clamp(72px,11vw,132px);line-height:.9;font-variant-numeric:tabular-nums}
+.neg{color:var(--neg)}
+#verdict{font-size:18px;margin:10px 0 18px;max-width:56ch}
+svg{display:block;width:100%;height:300px;touch-action:pan-y}
+svg text{font:500 14px "Instrument Sans",system-ui,sans-serif;fill:var(--ink)}
+dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 20px;margin:20px 0 0;border-top:2px solid var(--ink);padding-top:14px}
+dt{font-size:14px;color:var(--soft);line-height:1.3}dd{margin:2px 0 0;font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+fieldset{border:0;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:end}
+legend{font-weight:600;padding:0 0 8px}
+label{font-size:14px;line-height:1.3;display:block}
+input:not([type=radio]){display:block;width:100%;height:44px;margin-top:4px;padding:0 12px;font:500 16px "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:var(--fill);border:1px solid var(--rule);border-radius:4px}
+input[aria-invalid=true]{border:2px solid var(--neg)!important}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.seg{display:flex;gap:4px;grid-column:1/-1}.seg label{flex:1;position:relative}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:grid;place-items:center;height:44px;background:var(--fill);border-radius:4px;font-weight:600;font-size:15px}
+.seg :checked+span{background:var(--ink);color:var(--bg)}.seg :focus-visible+span{outline:3px solid var(--hot);outline-offset:2px}
+.wide{grid-column:1/-1}#mix{font-size:15px;border-top:2px solid var(--ink);padding-top:10px}#mix b{font-size:18px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:list-item;padding-top:10px}
+button{height:44px;padding:0 16px;font:600 15px "Instrument Sans",system-ui,sans-serif;color:var(--ink);background:none;border:1px solid var(--ink);border-radius:4px;cursor:pointer}
+[hidden]{display:none!important}
+section{margin-top:44px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:44px 48px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--rule);white-space:nowrap}th{font-size:14px;font-weight:500;color:var(--soft)}
+th:first-child,td:first-child{text-align:left;padding-left:0}#scen td:first-child{white-space:normal}td.now{background:var(--ink);color:var(--bg);font-weight:600}
+section .note{margin-top:12px}#bar{display:none}
+@media(max-width:860px){.top,.two{grid-template-columns:minmax(0,1fr)}
+#bar{display:flex;justify-content:space-between;gap:12px;position:sticky;bottom:0;background:var(--ink);color:var(--bg);padding:12px max(16px,4vw);font-weight:600}}
+@media(max-width:560px){dl{grid-template-columns:repeat(2,minmax(0,1fr))}svg{height:240px}th,td{padding:9px 5px;font-size:14px}}
+</style></head><body>
+<main>
+<h1>Rendement espéré d'un deal de risk arb</h1>
+<div class="top">
+<div>
+  <div class="big" id="ann">–</div>
+  <p id="verdict" aria-live="polite"></p>
+  <svg id="chart" role="img" aria-label="Rendement espéré net selon la probabilité de closing"></svg>
+  <dl>
+    <div><dt>Spread brut</dt><dd id="gross"></dd></div>
+    <div><dt>Rendement espéré net, non annualisé</dt><dd id="er"></dd></div>
+    <div><dt>Probabilité de closing implicite</dt><dd id="pstar"></dd></div>
+    <div><dt>Prix d'achat maximum</dt><dd id="pmax"></dd></div>
+    <div><dt>Gain au scénario central</dt><dd id="up"></dd></div>
+    <div><dt>Perte en cas de rupture</dt><dd id="down"></dd></div>
+    <div><dt>P&amp;L espéré</dt><dd id="pnl"></dd></div>
+    <div><dt>Titres : long cible / short acquéreur</dt><dd id="size"></dd></div>
+  </dl>
+</div>
+<form id="f">
+  <fieldset><legend>Termes de l'offre</legend>
+    <div class="seg">
+      <label><input type="radio" name="kind" id="kcash" value="cash" checked><span>Cash</span></label>
+      <label><input type="radio" name="kind" id="kstock" value="stock"><span>Titres</span></label>
+      <label><input type="radio" name="kind" id="kmix" value="mix"><span>Mixte</span></label>
+    </div>
+    <label>Cours de la cible<input id="T" inputmode="decimal" value="47,20"></label>
+    <label data-for="cash mix">Cash par action<input id="C" inputmode="decimal" value="50"></label>
+    <label data-for="stock mix">Ratio d'échange<input id="R" inputmode="decimal" value="0,50"></label>
+    <label data-for="stock mix">Cours de l'acquéreur<input id="A" inputmode="decimal" value="100"></label>
+  </fieldset>
+  <fieldset><legend>Vos scénarios</legend>
+    <label>Rupture : probabilité, %<input id="PX" inputmode="decimal" value="10"></label>
+    <label>Rupture : le cours revient à<input id="B" inputmode="decimal" value="36"></label>
+    <label>Surenchère : probabilité, %<input id="PY" inputmode="decimal" value="5"></label>
+    <label>Surenchère : hausse de l'offre, %<input id="BY" inputmode="decimal" value="5"></label>
+    <p class="wide" id="mix"></p>
+  </fieldset>
+  <fieldset><legend>Durée et financement</legend>
+    <label>Date de closing<input id="DC" type="date"></label>
+    <label>Date de rupture<input id="DB" type="date"></label>
+    <label>Financement, % par an<input id="F" inputmode="decimal" value="3"></label>
+    <label>Rendement visé, % par an<input id="H" inputmode="decimal" value="5"></label>
+    <label class="wide">Montant investi<input id="N" inputmode="decimal" value="100000"></label>
+  </fieldset>
+  <details id="more"><summary>Dividendes, coût du short</summary>
+  <fieldset style="margin-top:8px">
+    <label>Dividendes cible à recevoir<input id="VT" inputmode="decimal" value="0"></label>
+    <label data-for="stock mix">Dividendes acquéreur à payer<input id="VA" inputmode="decimal" value="0"></label>
+    <label data-for="stock mix">Coût net du short, % par an<input id="S" inputmode="decimal" value="0,5"></label>
+    <label data-for="stock mix">Acquéreur si rupture (vide = inchangé)<input id="AB" inputmode="decimal" value=""></label>
+  </fieldset></details>
+  <p class="note" style="margin:10px 0">Deal fictif au départ : remplacez les chiffres par les vôtres, ils restent dans ce navigateur.</p>
+  <button type="button" id="sample">Revenir à l'exemple</button>
+</form>
+</div>
+<div class="two">
+<section><h2>Les scénarios</h2>
+<table><thead><tr><th>Issue</th><th>Proba</th><th>Jours</th><th>P&amp;L / titre</th><th>Net</th></tr></thead><tbody id="scen"></tbody></table>
+<p class="note">P&amp;L net du financement et du coût du short, par action de la cible.</p></section>
+<section><h2>Si vous vous trompez</h2>
+<div class="scroll"><table><thead id="sh"></thead><tbody id="sb"></tbody></table></div>
+<p class="note">Rendement espéré net annualisé, selon la probabilité de closing (lignes) et le prix de rupture (colonnes).</p></section>
+</div>
+<section><h2>Ce que le calcul suppose</h2>
+<p class="note">Rendements rapportés au prix payé pour la cible, sans levier ni marge du short. Annualisation simple : rendement espéré × 365 / durée espérée ; financement et short en base 360. Sur la partie titres, vous shortez l'acquéreur au ratio d'échange dès l'entrée. Le ratio est fixe (pas de collar), tout est dans la même devise, et les dividendes saisis sont comptés dans tous les scénarios. La surenchère est une hausse en cash, en % de la valeur totale de l'offre, payée à la date de closing. Le point mort et la table gardent constante la part de surenchère parmi les closings. Impôts et frais de transaction exclus. Mettez le financement à 0 pour un rendement avant coût de l'argent.</p></section>
+</main>
+<div id="bar"><span>Espéré net annualisé</span><span id="ann2"></span></div>
+<script>
+{
+/*calc*/
+function calc(d){
+  const {T,C,R,A,B,AB,F,S,VT,VA,BU}=d,div=VT-R*VA;
+  const carry=n=>(T*F+R*A*S)*n/360;
+  const close=C+R*A-T+div-carry(d.dc),bump=close+BU,brk=B-T+R*(A-AB)+div-carry(d.db);
+  const win=close+d.PB*BU,e=d.P*win+(1-d.P)*brk,days=d.P*d.dc+(1-d.P)*d.db;
+  const pstar=brk>=0&&win>=0?0:win<=0&&brk<=0?null:win>brk?-brk/(win-brk):null;
+  return{offer:C+R*A,close,bump,brk,win,e,days,er:e/T,ann:e/T*365/days,pstar};
+}
+function maxPrice(d){
+  let lo=.0001,hi=(d.C+d.R*d.A+d.B+d.BU+d.VT)*3;
+  const ok=T=>calc({...d,T}).ann>=d.H;
+  if(!ok(lo))return null;
+  for(let i=0;i<80;i++){const m=(lo+hi)/2;ok(m)?lo=m:hi=m}
+  return lo;
+}
+/*end*/
+const $=i=>document.getElementById(i),KEY='riskarb1',fields=[...document.querySelectorAll('#f input')];
+const nf=(x,n)=>x.toLocaleString('fr-FR',{minimumFractionDigits:n,maximumFractionDigits:n});
+const sg=(x,n=2)=>{const r=+x.toFixed(n);return(r>0?'+':r<0?'−':'')+nf(Math.abs(r),n)};
+const pc=(x,n=1)=>sg(x*100,n)+' %';
+const cls=x=>x<0?'neg':'';
+const put=(i,t,x=0)=>{$(i).textContent=t;$(i).classList.toggle('neg',x<0)};
+const iso=n=>{const t=new Date();t.setDate(t.getDate()+n);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+const daysTo=s=>{const[y,m,d]=s.split('-').map(Number),t=new Date();return Math.round((Date.UTC(y,m-1,d)-Date.UTC(t.getFullYear(),t.getMonth(),t.getDate()))/864e5)};
+const num=i=>{const s=$(i).value.replace(/[\s\u00a0\u202f%]/g,'').replace(',','.');return s===''?NaN:Number(s)};
+let cur=null,hover=null;
+
+function read(){
+  const kind=document.querySelector('[name=kind]:checked').value,bad=[];
+  document.querySelectorAll('[data-for]').forEach(l=>l.hidden=!l.dataset.for.split(' ').includes(kind));
+  fields.forEach(f=>f.removeAttribute('aria-invalid'));
+  const g=(i,ok)=>{const v=num(i);if(!Number.isFinite(v)||!ok(v)){$(i).setAttribute('aria-invalid','true');bad.push(i)}return v};
+  const pos=v=>v>0,nn=v=>v>=0,any=()=>true,pct=v=>v>=0&&v<=100;
+  const st=kind!=='cash',d={T:g('T',pos),C:kind==='stock'?0:g('C',pos),R:st?g('R',pos):0,A:st?g('A',pos):0,B:g('B',nn),F:g('F',any)/100,H:g('H',any)/100,N:g('N',pos),PX:g('PX',pct)/100,PY:g('PY',pct)/100,BY:g('BY',nn)/100,
+    VT:g('VT',nn),VA:st?g('VA',nn):0,S:st?g('S',any)/100:0};
+  d.AB=st&&$('AB').value.trim()?g('AB',nn):d.A;
+  for(const[k,i]of[['dc','DC'],['db','DB']]){d[k]=daysTo($(i).value);if(!(d[k]>0)){$(i).setAttribute('aria-invalid','true');bad.push(i)}}
+  if(d.PX+d.PY>1+1e-9)for(const i of['PX','PY']){$(i).setAttribute('aria-invalid','true');bad.push(i)}
+  d.P=1-d.PX;d.PB=d.P>1e-9?Math.min(1,d.PY/d.P):0;d.BU=(d.C+d.R*d.A)*d.BY;
+  if(bad.some(i=>$('more').contains($(i))))$('more').open=true;
+  return bad.length?null:d;
+}
+function draw(){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  if(!cur){s.innerHTML='';return}
+  const{d,r}=cur,l=r.brk/d.T,w=r.win/d.T,top=26,bot=24,hi=Math.max(l,w,0),lo=Math.min(l,w,0),span=hi-lo||1;
+  const x=p=>p*W,y=v=>top+(hi-v)/span*(H-top-bot),at=p=>l+(w-l)*p,z=y(0),q=hover??d.P,ps=r.pstar;
+  const crosses=ps!==null&&ps>0&&ps<1;
+  const poly=(a,b,c)=>`<polygon fill="${c}" points="${x(a)},${z} ${x(a)},${y(at(a))} ${x(b)},${y(at(b))} ${x(b)},${z}"/>`;
+  const col=v=>v<0?'var(--hot)':'var(--ink)';
+  let h=crosses?poly(0,ps,col(l))+poly(ps,1,col(w)):poly(0,1,col(l+w));
+  h+=`<line x1="0" x2="${W}" y1="${z}" y2="${z}" stroke="var(--ink)"/>`;
+  const px=x(q),py=y(at(q)),t=`${nf(q*100,1)} % → ${pc(at(q),2)}`;
+  h+=`<line x1="${px}" x2="${px}" y1="${top-4}" y2="${H-bot}" stroke="var(--soft)" stroke-dasharray="3 3"/><circle cx="${px}" cy="${py}" r="7" fill="var(--hot)" stroke="var(--bg)" stroke-width="3"/>`;
+  const ax=Math.min(Math.max(px,85),W-85);
+  h+=`<text x="${ax}" y="15" text-anchor="middle" style="font-weight:600">${t}</text>`;
+  h+=`<text x="0" y="${H-5}">0 %</text><text x="${W/2}" y="${H-5}" text-anchor="middle">Probabilité de closing</text><text x="${W}" y="${H-5}" text-anchor="end">100 %</text>`;
+  if(crosses&&ps>.3)h+=`<text x="${x(ps)-10}" y="${z-8>top+16?z-8:z+18}" text-anchor="end" style="${z-8>top+16?'':'fill:#111'}">Point mort ${nf(ps*100,1)} %</text>`;
+  s.innerHTML=h;
+}
+function run(){
+  const d=read();
+  if(!d){cur=null;for(const i of['ann','ann2','gross','er','pstar','pmax','up','down','pnl','size'])put(i,'–');
+    $('verdict').textContent='Corrigez les champs encadrés : des nombres valides, rupture + surenchère à 100 % au plus, et des dates à venir.';$('mix').textContent='Central : –';
+    for(const i of['scen','sh','sb'])$(i).innerHTML='';draw();return}
+  const r=calc(d),mp=maxPrice(d),sh=Math.floor(d.N/d.T);cur={d,r};
+  $('mix').innerHTML=`Central : <b>${nf(d.P*(1-d.PB)*100,1)} %</b> à <b>${nf(r.offer,2)}</b><br>Probabilité de closing déduite : <b>${nf(d.P*100,1)} %</b>`;
+  put('ann',pc(r.ann),r.ann);$('ann2').textContent=pc(r.ann);
+  put('gross',pc(r.offer/d.T-1,2),r.offer-d.T);put('er',pc(r.er,2),r.er);
+  put('pstar',r.pstar===null?'aucune':nf(r.pstar*100,1)+' %');put('pmax',mp===null?'aucun':nf(mp,2));
+  put('up',pc(r.close/d.T,2),r.close);put('down',pc(r.brk/d.T,2),r.brk);
+  put('pnl',sg(r.er*sh*d.T,0),r.er);put('size',nf(sh,0)+' / '+nf(sh*d.R,0));
+  let v='Rendement espéré net, annualisé. ';
+  if(r.pstar===null)v+=r.win<=0?'Même le closing perd de l\'argent à ce prix.':'La rupture paie mieux que le closing : vérifiez le prix de rupture.';
+  else if(r.pstar===0)v+='Aucun scénario ne perd d\'argent : vérifiez le prix de rupture.';
+  else{const e=(d.P-r.pstar)*100;v+=`Le point mort est à ${nf(r.pstar*100,1)} % de probabilité ; vous êtes ${nf(Math.abs(e),1)} points ${e>=0?'au-dessus':'en dessous'}.`}
+  v+=r.ann>=d.H?` L'objectif de ${nf(d.H*100,1)} % est atteint.`:` L'objectif de ${nf(d.H*100,1)} % n'est pas atteint.`;
+  $('verdict').textContent=v;
+  const rows=[['Rupture à '+nf(d.B,2),1-d.P,d.db,r.brk],['Central à '+nf(r.offer,2),d.P*(1-d.PB),d.dc,r.close],['Surenchère à '+nf(r.offer+d.BU,2),d.P*d.PB,d.dc,r.bump]];
+  rows.push(['Espéré',1,r.days,r.e]);
+  $('scen').innerHTML=rows.map(([n,p,j,g])=>`<tr><td>${n}</td><td>${nf(p*100,1)} %</td><td>${nf(j,0)}</td><td class="${cls(g)}">${sg(g)}</td><td class="${cls(g)}">${pc(g/d.T)}</td></tr>`).join('');
+  const bs=[.8,.9,1,1.1,1.2].map(k=>d.B*k),ps=[-.1,-.05,0,.05,.1].map(k=>+(d.P+k).toFixed(4)).filter(p=>p>=0&&p<=1);
+  $('sh').innerHTML='<tr><th>Proba</th>'+bs.map(b=>`<th>${nf(b,2)}</th>`).join('')+'</tr>';
+  $('sb').innerHTML=ps.map(p=>`<tr><td>${nf(p*100,1)} %</td>`+bs.map((b,i)=>{const a=calc({...d,P:p,B:b}).ann;return`<td class="${i===2&&Math.abs(p-d.P)<1e-6?'now':cls(a)}">${pc(a)}</td>`}).join('')+'</tr>').join('');
+  draw();
+}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(fields.map(f=>[f.id,f.type==='radio'?f.checked:f.value])))}catch{}};
+const sample=()=>{$('f').reset();$('DC').value=iso(120);$('DB').value=iso(120)};
+sample();
+try{const sv=JSON.parse(localStorage.getItem(KEY))||[],o=Object.fromEntries(sv);
+  if('P'in o){ // saisies de la première version : curseur P, PB en % des closings, BU en cash
+    const n=v=>Number(String(v).replace(/\s/g,'').replace(',','.'))||0,of=(o.kstock?0:n(o.C))+(o.kcash?0:n(o.R)*n(o.A)),w=x=>String(+x.toFixed(2)).replace('.',',');
+    sv.push(['PX',w(100-n(o.P))],['PY',w(n(o.P)*n(o.PB)/100)],['BY',w(of?n(o.BU)/of*100:0)])}
+  sv.forEach(([i,v])=>{const f=$(i);if(f)f.type==='radio'?f.checked=v:f.value=v})}catch{}
+$('f').addEventListener('input',()=>{save();run()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+$("sample").onclick=()=>{sample();save();run()};
+$('chart').addEventListener('pointermove',e=>{const b=$('chart').getBoundingClientRect();hover=Math.min(1,Math.max(0,(e.clientX-b.left)/b.width));draw()});
+$('chart').addEventListener('pointerleave',()=>{hover=null;draw()});
+run();
+const ro=new ResizeObserver(draw);ro.observe($('chart'));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
