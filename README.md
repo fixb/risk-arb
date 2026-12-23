@@ -1,13 +1,15 @@
-# Calculateur risk arb
+# Risk arb calculator
 
-Rendement espéré d'un deal de merger arbitrage (cash, titres ou mixte), à partir de trois scénarios pondérés :
+Expected return of a merger arbitrage deal (cash, stock or mixed), from three weighted scenarios:
 
-- **Rupture** : x %, le cours revient à un prix donné
-- **Surenchère** : y %, l'offre monte de Y %
-- **Central** : z = 100 − x − y, au prix de l'offre
+- **Break**: x%, the stock falls back to a given price
+- **Bump**: y%, the offer is raised by Y%
+- **Base case**: z = 100 − x − y, at the offer price
 
-La page en déduit la probabilité de closing, le rendement espéré net et annualisé, le point mort, le prix d'achat maximum et une table de sensibilité.
+The page derives the closing probability, net and annualized expected return, breakeven, maximum purchase price and a sensitivity table.
 
-Tout tient dans `index.html`, sans build : ouvrez le fichier dans un navigateur. Les saisies restent dans le navigateur.
+Live page: https://fixb.github.io/risk-arb/
 
-Les chiffres de départ sont fictifs. Outil de calcul, pas un conseil en investissement.
+Everything is in `index.html`, with no build step: open the file in a browser. Inputs stay in the browser.
+
+The starting figures are fictional. This is a calculation tool, not investment advice.
